@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoTap Pro Admin Panel</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 12px; background: #0b1120; color: #f1f5f9; }
+    .container { max-width: 580px; margin: auto; padding-bottom: 40px; }
+    h1 { font-size: 20px; margin: 6px 0 12px; color: #38bdf8; text-align: center; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 5px; }
+    input[type="text"], input[type="number"], input[type="url"], textarea {
+      width: 100%; padding: 10px; border-radius: 8px;
+      border: 1px solid #475569; background: #0f172a;
+      color: #f8fafc; font-size: 14px; margin-bottom: 10px;
+    }
+    textarea { resize: vertical; min-height: 60px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+    .tab-btn {
+      flex: 1; padding: 10px 6px; border: 1px solid #334155;
+      border-radius: 10px; background: #1e293b; color: #cbd5e1;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .tab-btn.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 0; border-bottom: 1px solid #293548; font-size: 13px;
+    }
+    .toggle-row:last-child { border-bottom: none; }
+    input[type="checkbox"] { width: 20px; height: 20px; accent-color: #22c55e; }
+    button {
+      width: 100%; padding: 11px; border: none; border-radius: 10px;
+      font-size: 14px; font-weight: 600; cursor: pointer; color: #fff; background: #0284c7;
+    }
+    button:active { opacity: 0.85; }
+    .btn-save { background: #16a34a; margin-top: 6px; }
+    .btn-purple { background: #7c3aed; }
+    .btn-gray { background: #475569; }
+    .btn-warn { background: #d97706; }
+    .btn-red { background: #dc2626; }
+    .btn-sm { padding: 6px 9px; font-size: 12px; width: auto; border-radius: 7px; }
+    .quick-days { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .quick-days button { flex: 1; min-width: 60px; padding: 8px; background: #334155; font-size: 12px; }
+    .step-item, .key-item {
+      background: #0f172a; border: 1px solid #334155;
+      border-radius: 10px; padding: 10px; margin-bottom: 8px;
+    }
+    .item-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; gap: 6px; flex-wrap: wrap;
+    }
+    .badge {
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .b-unused { background: #1d4ed8; color: #dbeafe; }
+    .b-active { background: #15803d; color: #dcfce7; }
+    .b-expired { background: #b45309; color: #fef3c7; }
+    .b-blocked { background: #b91c1c; color: #fee2e2; }
+    .key-code { font-family: monospace; font-size: 14px; color: #38bdf8; font-weight: 700; word-break: break-all; }
+    .meta { font-size: 11px; color: #94a3b8; line-height: 1.5; margin-bottom: 8px; }
+    .status { text-align: center; font-size: 13px; min-height: 18px; margin-top: 8px; }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+    .hint { font-size: 11px; color: #94a3b8; margin-top: -6px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>⚡ AutoTap Pro Admin Panel</h1>
+
+  <!-- Firebase Connection -->
+  <div class="card">
+    <label>Firebase Realtime Database URL</label>
+    <input type="url" id="dbUrl" placeholder="https://your-project-default-rtdb.firebaseio.com" />
+    <button class="btn-gray" onclick="syncAll()">🔄 সব ডেটা লোড / রিফ্রেশ করুন</button>
+    <div class="status" id="globalStatus"></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="openTab('tabAuto', this)">🤖 অটো-ট্যাপ</button>
+    <button class="tab-btn" onclick="openTab('tabKeys', this)">🔑 লাইসেন্স কী</button>
+    <button class="tab-btn" onclick="openTab('tabApp', this)">⚙️ অ্যাপ ও নোটিশ</button>
+  </div>
+
+  <!-- TAB 1: Automation -->
+  <div id="tabAuto" class="tab-pane active">
+    <div class="card">
+      <label>টার্গেট অ্যাপ Package Name (বাধ্যতামূলক)</label>
+      <input type="text" id="targetPackage" placeholder="যেমন: com.example.myapp" />
+      <div class="hint">🔒 শুধু এই অ্যাপ খোলা থাকলেই ট্যাপ হবে; অন্য কোথাও ট্যাপ হবে না।</div>
+
+      <div class="toggle-row">
+        <span>মাস্টার সুইচ (অটোমেশন ON / OFF)</span>
+        <input type="checkbox" id="enabled" />
+      </div>
+      <div class="toggle-row">
+        <span>লুপ / Repeat (শেষ হলে আবার শুরু থেকে)</span>
+        <input type="checkbox" id="repeat" />
+      </div>
+      <div class="toggle-row">
+        <span>টার্গেট অ্যাপ অটো ওপেন করুন</span>
+        <input type="checkbox" id="autoOpen" checked />
+      </div>
+      <label style="margin-top:8px;">লেখা খুঁজে না পেলে অপেক্ষার সময় (ms)</label>
+      <input type="number" id="maxWaitMs" min="500" step="500" value="8000" />
+    </div>
+
+    <div class="card">
+      <label>🎯 কোন কোন লেখায় (Button/Text) ট্যাপ করবে — ক্রম অনুযায়ী লিখুন</label>
+      <div class="hint">⚠️ এখানে যে লেখা থাকবে, ইউজার অ্যাপ ঠিক সেটাই খুঁজে ট্যাপ করবে। না পেলে অন্য কোথাও ট্যাপ করবে না।</div>
+      <div id="stepsList"></div>
+      <button class="btn-purple" onclick="addStep()">+ নতুন ট্যাপ স্টেপ যোগ করুন</button>
+      <button class="btn-save" onclick="saveConfig()">💾 অটোমেশন সেটিংস সেভ করুন</button>
+    </div>
+  </div>
+
+  <!-- TAB 2: License Keys -->
+  <div id="tabKeys" class="tab-pane">
+    <div class="card">
+      <label>কত দিনের জন্য Key তৈরি করবেন?</label>
+      <div class="quick-days">
+        <button onclick="setDays(1)">1 দিন</button>
+        <button onclick="setDays(3)">3 দিন</button>
+        <button onclick="setDays(7)">7 দিন</button>
+        <button onclick="setDays(30)">30 দিন</button>
+        <button onclick="setDays(365)">365 দিন</button>
+      </div>
+      <div class="row">
+        <div>
+          <label>কাস্টম দিন</label>
+          <input type="number" id="keyDays" min="1" value="7" />
+        </div>
+        <div>
+          <label>কয়টি Key?</label>
+          <input type="number" id="keyQty" min="1" max="20" value="1" />
+        </div>
+      </div>
+      <label>নোট / ইউজারের নাম (ঐচ্ছিক)</label>
+      <input type="text" id="keyNote" placeholder="যেমন: Rahim / VIP User" />
+      <button class="btn-save" onclick="generateKeys()">🔑 নতুন Key জেনারেট করুন</button>
+    </div>
+
+    <div class="card">
+      <div class="item-head">
+        <label style="margin:0;">সকল লাইসেন্স কী (<span id="keyCount">0</span>)</label>
+        <button class="btn-sm btn-gray" onclick="loadKeys()">রিফ্রেশ</button>
+      </div>
+      <input type="text" id="keySearch" placeholder="Key বা নোট দিয়ে খুঁজুন..." oninput="renderKeys()" />
+      <div id="keysList"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: App Notice & Maintenance -->
+  <div id="tabApp" class="tab-pane">
+    <div class="card">
+      <div class="toggle-row">
+        <span>Maintenance Mode (সব ইউজার সাময়িক বন্ধ)</span>
+        <input type="checkbox" id="maintenanceMode" />
+      </div>
+      <label style="margin-top:8px;">Maintenance মেসেজ</label>
+      <textarea id="maintenanceMsg" placeholder="অ্যাপ আপডেট চলছে, কিছুক্ষণ পর চেষ্টা করুন।"></textarea>
+
+      <label>ইউজার অ্যাপ নোটিশ (হোম স্ক্রিনে দেখাবে)</label>
+      <textarea id="notice" placeholder="স্বাগতম! অ্যাডমিন থেকে নতুন আপডেট দেওয়া হয়েছে।"></textarea>
+
+      <div class="row">
+        <div>
+          <label>সর্বনিম্ন ভার্সন কোড (minVersion)</label>
+          <input type="number" id="minVersion" min="1" value="1" />
+        </div>
+      </div>
+      <label>নতুন APK ডাউনলোড লিংক (Update URL)</label>
+      <input type="url" id="updateUrl" placeholder="https://github.com/.../app-debug.apk" />
+
+      <button class="btn-save" onclick="saveConfig()">💾 অ্যাপ সেটিংস সেভ করুন</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let steps = [];
+  let allKeys = {};
+
+  const dbUrlEl = document.getElementById('dbUrl');
+  const savedUrl = localStorage.getItem('autotap_fb_url');
+  if (savedUrl) dbUrlEl.value = savedUrl;
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function setStatus(msg, isErr = false) {
+    const el = document.getElementById('globalStatus');
+    el.textContent = msg;
+    el.className = 'status ' + (isErr ? 'err' : 'ok');
+  }
+
+  function getBaseUrl() {
+    const u = dbUrlEl.value.trim().replace(/\/+$/, '');
+    if (!u.startsWith('https://')) {
+      setStatus('সঠিক https:// Firebase Database URL দিন!', true);
+      return null;
+    }
+    localStorage.setItem('autotap_fb_url', u);
+    return u;
+  }
+
+  function openTab(id, btn) {
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  function setDays(d) {
+    document.getElementById('keyDays').value = d;
+  }
+
+  // ---------- STEPS ----------
+  function renderSteps() {
+    const box = document.getElementById('stepsList');
+    if (steps.length === 0) {
+      box.innerHTML = '<div class="hint" style="text-align:center;margin:10px 0;">কোনো স্টেপ নেই। নিচের বাটন দিয়ে যোগ করুন।</div>';
+      return;
+    }
+    box.innerHTML = steps.map((s, i) => `
+      <div class="step-item">
+        <div class="item-head">
+          <span style="color:#fbbf24;font-weight:700;font-size:13px;">স্টেপ #${i + 1}</span>
+          <div style="display:flex;gap:4px;">
+            <button class="btn-sm btn-gray" onclick="moveStep(${i}, -1)">↑</button>
+            <button class="btn-sm btn-gray" onclick="moveStep(${i}, 1)">↓</button>
+            <button class="btn-sm btn-red" onclick="removeStep(${i})">মুছুন</button>
+          </div>
+        </div>
+        <label>যে লেখা/বাটনে ট্যাপ করবে (Text / Content Description)</label>
+        <input type="text" value="${esc(s.text)}" placeholder="যেমন: Start বা Claim বা OK"
+          oninput="steps[${i}].text = this.value" />
+        <div class="row">
+          <div>
+            <label>ট্যাপের পর অপেক্ষা (ms)</label>
+            <input type="number" min="200" step="100" value="${Number(s.delayMs) || 1500}"
+              onchange="steps[${i}].delayMs = Math.max(200, parseInt(this.value,10) || 1500)" />
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;padding-top:14px;">
+            <input type="checkbox" ${s.exactMatch ? 'checked' : ''}
+              onchange="steps[${i}].exactMatch = this.checked" />
+            <span style="font-size:12px;">হুবহু মিল (Exact)</span>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function addStep() {
+    steps.push({ text: '', exactMatch: false, delayMs: 1500 });
+    renderSteps();
+  }
+
+  function removeStep(i) {
+    steps.splice(i, 1);
+    renderSteps();
+  }
+
+  function moveStep(i, dir) {
+    const t = i + dir;
+    if (t < 0 || t >= steps.length) return;
+    [steps[i], steps[t]] = [steps[t], steps[i]];
+    renderSteps();
+  }
+
+  // ---------- CONFIG SYNC ----------
+  async function loadConfig() {
+    const base = getBaseUrl();
+    if (!base) return;
+    const res = await fetch(`${base}/automation_config.json`);
+    if (!res.ok) throw new Error('Config load HTTP ' + res.status);
+    const d = await res.json();
+    if (!d) { steps = []; renderSteps(); return; }
+    document.getElementById('targetPackage').value = d.targetPackage || '';
+    document.getElementById('enabled').checked = Boolean(d.enabled);
+    document.getElementById('repeat').checked = Boolean(d.repeat);
+    document.getElementById('autoOpen').checked = d.autoOpen !== false;
+    document.getElementById('maxWaitMs').value = d.maxWaitMs || 8000;
+    document.getElementById('maintenanceMode').checked = Boolean(d.maintenanceMode);
+    document.getElementById('maintenanceMsg').value = d.maintenanceMsg || '';
+    document.getElementById('notice').value = d.notice || '';
+    document.getElementById('minVersion').value = d.minVersion || 1;
+    document.getElementById('updateUrl').value = d.updateUrl || '';
+    steps = Array.isArray(d.steps) ? d.steps : [];
+    renderSteps();
+  }
+
+  async function saveConfig() {
+    const base = getBaseUrl();
+    if (!base) return;
+    const cleanSteps = steps
+      .map(s => ({
+        text: (s.text || '').trim(),
+        exactMatch: Boolean(s.exactMatch),
+        delayMs: Math.max(200, parseInt(s.delayMs, 10) || 1500)
+      }))
+      .filter(s => s.text.length > 0);
+
+    const payload = {
+      targetPackage: document.getElementById('targetPackage').value.trim(),
+      enabled: document.getElementById('enabled').checked,
+      repeat: document.getElementById('repeat').checked,
+      autoOpen: document.getElementById('autoOpen').checked,
+      strictTargetOnly: true,
+      maxWaitMs: Math.max(500, parseInt(document.getElementById('maxWaitMs').value, 10) || 8000),
+      maintenanceMode: document.getElementById('maintenanceMode').checked,
+      maintenanceMsg: document.getElementById('maintenanceMsg').value.trim(),
+      notice: document.getElementById('notice').value.trim(),
+      minVersion: Math.max(1, parseInt(document.getElementById('minVersion').value, 10) || 1),
+      updateUrl: document.getElementById('updateUrl').value.trim(),
+      updatedAt: Date.now(),
+      steps: cleanSteps
+    };
+
+    try {
+      setStatus('সেভ হচ্ছে...');
+      const res = await fetch(`${base}/automation_config.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      steps = cleanSteps;
+      renderSteps();
+      setStatus('✅ রিয়েল-টাইমে সেভ হয়েছে!');
+    } catch (e) {
+      setStatus('❌ সেভ ব্যর্থ: ' + e.message, true);
+    }
+  }
+
+  // ---------- LICENSE KEYS ----------
+  function makeRandomKey() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const arr = new Uint8Array(12);
+    crypto.getRandomValues(arr);
+    let raw = '';
+    for (let i = 0; i < arr.length; i++) raw += chars[arr[i] % chars.length];
+    return `KEY-${raw.slice(0,4)}-${raw.slice(4,8)}-${raw.slice(8,12)}`;
+  }
+
+  async function generateKeys() {
+    const base = getBaseUrl();
+    if (!base) return;
+    const days = Math.max(1, parseInt(document.getElementById('keyDays').value, 10) || 1);
+    const qty = Math.min(20, Math.max(1, parseInt(document.getElementById('keyQty').value, 10) || 1));
+    const note = document.getElementById('keyNote').value.trim();
+
+    try {
+      setStatus('Key তৈরি হচ্ছে...');
+      const updates = {};
+      const now = Date.now();
+      for (let i = 0; i < qty; i++) {
+        const key = makeRandomKey();
+        updates[key] = {
+          key,
+          durationDays: days,
+          note,
+          createdAt: now,
+          activatedAt: 0,
+          expiresAt: 0,
+          deviceId: '',
+          blocked: false
+        };
+      }
+      const res = await fetch(`${base}/license_keys.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      document.getElementById('keyNote').value = '';
+      await loadKeys();
+      setStatus(`✅ ${qty}টি (${days} দিনের) Key তৈরি হয়েছে!`);
+    } catch (e) {
+      setStatus('❌ Key তৈরিতে সমস্যা: ' + e.message, true);
+    }
+  }
+
+  async function loadKeys() {
+    const base = getBaseUrl();
+    if (!base) return;
+    const res = await fetch(`${base}/license_keys.json`);
+    if (!res.ok) throw new Error('Keys HTTP ' + res.status);
+    allKeys = (await res.json()) || {};
+    renderKeys();
+  }
+
+  function formatDate(ts) {
+    if (!ts) return '-';
+    return new Date(ts).toLocaleString('bn-BD');
+  }
+
+  function renderKeys() {
+    const box = document.getElementById('keysList');
+    const q = document.getElementById('keySearch').value.trim().toLowerCase();
+    const list = Object.values(allKeys)
+      .filter(k => k && k.key)
+      .filter(k => !q || k.key.toLowerCase().includes(q) || (k.note || '').toLowerCase().includes(q))
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    document.getElementById('keyCount').textContent = list.length;
+    if (list.length === 0) {
+      box.innerHTML = '<div class="hint" style="text-align:center;margin:10px 0;">কোনো Key পাওয়া যায়নি।</div>';
+      return;
+    }
+
+    const now = Date.now();
+    box.innerHTML = list.map(k => {
+      let badge = '<span class="badge b-unused">ব্যবহার হয়নি</span>';
+      if (k.blocked) badge = '<span class="badge b-blocked">ব্লকড</span>';
+      else if (k.expiresAt && now > k.expiresAt) badge = '<span class="badge b-expired">মেয়াদ শেষ</span>';
+      else if (k.activatedAt) badge = '<span class="badge b-active">চলছে</span>';
+
+      return `
+        <div class="key-item">
+          <div class="item-head">
+            <span class="key-code">${esc(k.key)}</span>
+            ${badge}
+          </div>
+          <div class="meta">
+            ⏳ মেয়াদ: <b>${k.durationDays} দিন</b> | 📝 নোট: ${esc(k.note || '-')}<br>
+            📱 Device: ${esc(k.deviceId || 'লক হয়নি')}<br>
+            📅 শেষ হবে: ${k.expiresAt ? formatDate(k.expiresAt) : 'প্রথম লগইনের পর থেকে শুরু হবে'}
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button class="btn-sm" onclick="copyKey('${esc(k.key)}')">📋 কপি</button>
+            <button class="btn-sm btn-warn" onclick="toggleBlock('${esc(k.key)}', ${!k.blocked})">
+              ${k.blocked ? 'আনব্লক' : 'ব্লক'}
+            </button>
+            <button class="btn-sm btn-purple" onclick="extendKey('${esc(k.key)}')">+দিন</button>
+            <button class="btn-sm btn-gray" onclick="resetDevice('${esc(k.key)}')">রিসেট ডিভাইস</button>
+            <button class="btn-sm btn-red" onclick="deleteKey('${esc(k.key)}')">মুছুন</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function copyKey(key) {
+    try {
+      await navigator.clipboard.writeText(key);
+      setStatus(`📋 কপি হয়েছে: ${key}`);
+    } catch {
+      prompt('Key কপি করুন:', key);
+    }
+  }
+
+  async function toggleBlock(key, block) {
+    const base = getBaseUrl(); if (!base) return;
+    await fetch(`${base}/license_keys/${encodeURIComponent(key)}.json`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ blocked: block })
+    });
+    await loadKeys();
+    setStatus(block ? `⛔ ${key} ব্লক করা হয়েছে` : `✅ ${key} আনব্লক করা হয়েছে`);
+  }
+
+  async function extendKey(key) {
+    const base = getBaseUrl(); if (!base) return;
+    const raw = prompt('কত দিন বাড়াবেন?', '7');
+    const addDays = parseInt(raw, 10);
+    if (!addDays || addDays < 1) return;
+    const k = allKeys[key];
+    const patch = { durationDays: (k.durationDays || 0) + addDays };
+    if (k.expiresAt) {
+      const start = Math.max(Date.now(), k.expiresAt);
+      patch.expiresAt = start + addDays * 86400000;
+    }
+    await fetch(`${base}/license_keys/${encodeURIComponent(key)}.json`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch)
+    });
+    await loadKeys();
+    setStatus(`✅ ${key}-এ +${addDays} দিন যোগ হয়েছে`);
+  }
+
+  async function resetDevice(key) {
+    const base = getBaseUrl(); if (!base) return;
+    if (!confirm('এই Key-এর Device লক মুছে ফেলবেন?')) return;
+    await fetch(`${base}/license_keys/${encodeURIComponent(key)}.json`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId: '' })
+    });
+    await loadKeys();
+    setStatus(`✅ ${key}-এর Device রিসেট হয়েছে`);
+  }
+
+  async function deleteKey(key) {
+    const base = getBaseUrl(); if (!base) return;
+    if (!confirm(`${key} পুরোপুরি মুছে ফেলবেন?`)) return;
+    await fetch(`${base}/license_keys/${encodeURIComponent(key)}.json`, { method: 'DELETE' });
+    await loadKeys();
+    setStatus(`🗑️ ${key} মুছে ফেলা হয়েছে`);
+  }
+
+  async function syncAll() {
+    try {
+      setStatus('লোড হচ্ছে...');
+      await Promise.all([loadConfig(), loadKeys()]);
+      setStatus('✅ সব ডেটা লোড হয়েছে!');
+    } catch (e) {
+      setStatus('❌ লোড ব্যর্থ: ' + e.message, true);
+    }
+  }
+
+  renderSteps();
+</script>
+</body>
+</html>
