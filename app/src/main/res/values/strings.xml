@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">AutoTap User</string>
+    <string name="accessibility_desc">অ্যাডমিন প্যানেল থেকে নির্ধারিত টার্গেট অ্যাপের নির্দিষ্ট বাটন/টেক্সটে অটো-ট্যাপ করার জন্য এই পারমিশনটি ব্যবহৃত হয়।</string>
+</resources>
